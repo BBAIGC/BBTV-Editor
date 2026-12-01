@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { Theme } from "../theme/theme.slint";
+import { Glyph, Icon } from "../icons.slint";
+
+// Monitor level only: neither clip gains nor the exported mix are changed.
+export component PreviewVolume inherits Rectangle {
+    in property <float> volume: 1;
+    in property <bool> muted;
+    callback changed(value: float);
+    callback mute-toggled();
+    property <bool> popup-hover;
+    property <bool> popup-pressed;
+    property <bool> open: popup.is-open;
+    changed open => {
+        if (!root.open) {
+            root.popup-hover = false;
+            root.popup-pressed = false;
+        }
+    }
+
+    width: 28px;
+    height: Theme.h;
+    border-radius: Theme.r;
+    background: trigger.has-hover || popup.is-open ? Theme.field-hover : transparent;
+
+    Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        glyph: root.muted || root.volume <= 0 ? Glyph.volume-off : Glyph.volume;
+        size: 16px;
+        tint: Theme.fg;
+    }
+    trigger := TouchArea {
+        mouse-cursor: pointer;
+        changed has-hover => {
+            if (self.has-hover && !popup.is-open) { popup.show(); }
+        }
+        clicked => { root.mute-toggled(); }
+    }
+    Timer {
+        interval: 240ms;
+        running: root.open && !root.popup-hover && !root.popup-pressed && !trigger.has-hover;
+        triggered => { popup.close(); }
+    }
+    popup := PopupWindow {
+        x: (root.width - self.width) / 2;
+        y: -170px;
+        width: 64px;
+        height: 170px + root.height;
+        close-policy: close-on-click-outside;
+
+        Rectangle {
+            background: Theme.raised;
+            border-width: 1px;
+            border-color: Theme.line-strong;
+            border-radius: Theme.r;
+
+            Text {
+                y: 8px;
+                width: parent.width;
+                height: 20px;
+                text: "\{Math.round(root.volume * 100)}%";
+                horizontal-alignment: center;
+                color: root.muted ? Theme.fg-dim : Theme.fg;
+                font-family: Theme.font-technical;
+                font-size: Theme.fs;
+            }
+            Rectangle {
+                x: 30px; y: 36px;
+                width: 4px; height: 112px;
+                border-radius: 2px;
+                background: Theme.field;
+                Rectangle {
+                    y: parent.height * (1 - root.volume);
+                    width: parent.width;
+                    height: parent.height * root.volume;
+                    border-radius: 2px;
+                    background: root.muted ? Theme.fg-dim : Theme.accent;
+                }
+            }
+            Rectangle {
+                x: 26px;
+                y: 36px + 112px * (1 - root.volume) - 6px;
+                width: 12px; height: 12px;
+                border-radius: 6px;
+                background: Theme.fg;
+            }
+            Icon {
+                x: (parent.width - self.width) / 2;
+                y: 170px + (root.height - self.height) / 2;
+                glyph: root.muted || root.volume <= 0 ? Glyph.volume-off : Glyph.volume;
+                size: 16px;
+                tint: Theme.fg;
+            }
+            surface := TouchArea {
+                mouse-cursor: pointer;
+                property <bool> sliding;
+                changed has-hover => { root.popup-hover = self.has-hover; }
+                changed pressed => { root.popup-pressed = self.pressed; }
+                function follow() {
+                    root.changed(Math.round(Math.clamp((148px - self.mouse-y) / 112px, 0, 1) * 100) / 100);
+                }
+                pointer-event(event) => {
+                    if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                        self.sliding = self.mouse-y >= 28px && self.mouse-y <= 158px;
+                        if (self.sliding) { self.follow(); }
+                    } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                        self.sliding = false;
+                    }
+                }
+                moved => { if (self.sliding) { self.follow(); } }
+                clicked => { if (self.mouse-y >= 164px) { root.mute-toggled(); } }
+            }
+        }
+    }
+}

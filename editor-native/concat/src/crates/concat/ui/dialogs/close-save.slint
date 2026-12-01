@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { Theme } from "../theme/theme.slint";
+import { Glyph } from "../icons.slint";
+import { Modal, Button } from "../primitives/modal.slint";
+
+export global CloseSave {
+    in-out property <bool> open;
+    in-out property <bool> busy;
+    in-out property <string> message;
+    in-out property <string> local-path;
+    callback save();
+    callback discard();
+    callback cancel();
+}
+
+export component CloseSaveDialog inherits Modal {
+    open: CloseSave.open;
+    title: "保存剪辑后关闭？";
+    surface-width: 480px;
+    dismissable: !CloseSave.busy;
+    closed => { CloseSave.cancel(); }
+    changed open => { if (root.open) { keys.focus(); } }
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) { CloseSave.cancel(); return accept; }
+            if (event.text == Key.Return && !CloseSave.busy) { CloseSave.save(); return accept; }
+            reject
+        }
+        VerticalLayout {
+            padding: 16px;
+            spacing: 14px;
+            Text {
+                text: CloseSave.message == "" ? "保存本地工程；已连接画布时，将同步剪辑结果后关闭。" : CloseSave.message;
+                color: Theme.fg;
+                font-size: Theme.fs;
+                wrap: word-wrap;
+            }
+            if CloseSave.local-path != "": Text {
+                text: "本地工程：" + CloseSave.local-path;
+                color: Theme.fg-muted;
+                font-size: Theme.fs-sm;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Button { label: "不保存"; enabled: !CloseSave.busy; clicked => { CloseSave.discard(); } }
+                Rectangle { horizontal-stretch: 1; }
+                Button { label: "取消"; clicked => { CloseSave.cancel(); } }
+                Button { label: CloseSave.busy ? "正在保存…" : "保存"; primary: true; enabled: !CloseSave.busy; clicked => { CloseSave.save(); } }
+            }
+        }
+    }
+}
+
+export global SaveResult {
+    in-out property <bool> open;
+    callback choose(bool);
+    callback cancel();
+}
+
+export component SaveResultDialog inherits Modal {
+    open: SaveResult.open;
+    title: "保存剪辑";
+    surface-width: 430px;
+    closed => { SaveResult.cancel(); }
+    VerticalLayout {
+        padding: 16px;
+        spacing: 18px;
+        Text { text: "覆盖之前的剪辑，或另存一条结果？"; color: Theme.fg; font-size: Theme.fs; wrap: word-wrap; }
+        HorizontalLayout {
+            spacing: 8px;
+            Button { label: "取消"; clicked => { SaveResult.cancel(); } }
+            Rectangle { horizontal-stretch: 1; }
+            Button { label: "另存一条"; clicked => { SaveResult.choose(false); } }
+            Button { label: "覆盖原剪辑"; primary: true; clicked => { SaveResult.choose(true); } }
+        }
+    }
+}

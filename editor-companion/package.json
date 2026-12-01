@@ -1,0 +1,10 @@
+{
+  "name": "bbtv-editor",
+  "version": "0.2.6",
+  "productName": "BBTV剪辑",
+  "description": "BBTV剪辑 · 完整多轨剪辑与画布协作客户端",
+  "author": "BBTV",
+  "license": "AGPL-3.0-or-later",
+  "main": "main.cjs",
+  "private": true
+}

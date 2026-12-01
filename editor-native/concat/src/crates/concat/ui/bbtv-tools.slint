@@ -1,0 +1,210 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 BBTV contributors
+
+import { Theme } from "theme/theme.slint";
+import { Button, Progress, CopyChip } from "primitives/modal.slint";
+import { ResizeBox } from "primitives/resize-box.slint";
+import { Row, Section, SectionBody, SectionHeader } from "primitives/panel.slint";
+import { Select } from "primitives/select.slint";
+import { Note, Param, ParamFormat, SwitchRow } from "inspector/controls.slint";
+
+export global BBTVTools {
+    in property <bool> available;
+    in-out property <int> operation: 0;
+    in property <[string]> models;
+    in property <[bool]> unavailable-models;
+    in property <[string]> model-reasons;
+    in-out property <int> model: -1;
+    in property <bool> face-restoration-available;
+    in-out property <int> scale: 2;
+    in-out property <int> quality: 1;
+    in-out property <bool> temporal-stability: true;
+    in-out property <bool> face-restoration: false;
+    in-out property <float> fps: 60;
+    in property <bool> rife-available;
+    in-out property <int> interpolation-method: 0;
+    in-out property <float> box-x: 0.05;
+    in-out property <float> box-y: 0.75;
+    in-out property <float> box-width: 0.9;
+    in-out property <float> box-height: 0.2;
+    in property <bool> busy;
+    in property <string> task-clip-id;
+    in property <float> progress: -1;
+    in property <string> stage;
+    in property <string> error-details;
+    in-out property <float> enhance-split: 0.33;
+    in-out property <float> model-split: 0.68;
+    callback panel-split-changed(index: int, ratio: float);
+    callback panel-split-committed();
+    in property <image> before;
+    in property <image> after;
+    callback choose(operation: int);
+    callback selection-changed(id: string);
+    callback execute(preview: bool);
+    callback cancel();
+    callback refresh();
+}
+
+component ToolPreview inherits Rectangle {
+    in property <bool> region;
+    in property <image> before;
+    in property <image> after;
+    property <float> split: 0.5;
+    property <float> anchor-x;
+    property <float> anchor-y;
+    property <float> aspect: root.before.width > 0 && root.before.height > 0
+        ? root.before.width / root.before.height : 16 / 9;
+    height: Math.clamp(root.width / root.aspect, 220px, 720px);
+    background: Theme.well;
+    clip: true;
+    property <length> pw: Math.min(root.width, root.height * root.aspect);
+    property <length> ph: root.pw / root.aspect;
+    property <length> px: (root.width - root.pw) / 2;
+    property <length> py: (root.height - root.ph) / 2;
+    Image { x: root.px; y: root.py; width: root.pw; height: root.ph;
+        source: root.after.width > 0 && !root.region ? root.after : root.before; image-fit: fill; }
+    if root.after.width > 0 && !root.region: Rectangle {
+        x: root.px; y: root.py; width: root.pw * root.split; height: root.ph; clip: true;
+        Image { width: root.pw; height: root.ph; source: root.before; image-fit: fill; }
+    }
+    if root.after.width > 0 && !root.region: Rectangle {
+        x: root.px + root.pw * root.split; y: root.py;
+        width: 2px; height: root.ph; background: Theme.fg;
+    }
+    if root.region: Rectangle {
+        x: root.px + root.pw * BBTVTools.box-x;
+        y: root.py + root.ph * BBTVTools.box-y;
+        width: root.pw * BBTVTools.box-width; height: root.ph * BBTVTools.box-height;
+        border-color: Theme.accent; border-width: 2px; background: Theme.accent.with-alpha(0.12);
+    }
+    TouchArea {
+        enabled: !BBTVTools.busy;
+        mouse-cursor: root.region ? crosshair : ew-resize;
+        function normalized-x() -> float { return Math.clamp((self.mouse-x - root.px) / Math.max(root.pw, 1px), 0, 1); }
+        function normalized-y() -> float { return Math.clamp((self.mouse-y - root.py) / Math.max(root.ph, 1px), 0, 1); }
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                root.anchor-x = self.normalized-x(); root.anchor-y = self.normalized-y();
+            }
+        }
+        moved => {
+            if (self.pressed) {
+                if (root.region) {
+                    BBTVTools.box-x = Math.min(root.anchor-x, self.normalized-x());
+                    BBTVTools.box-y = Math.min(root.anchor-y, self.normalized-y());
+                    BBTVTools.box-width = Math.max(0.01, Math.abs(self.normalized-x() - root.anchor-x));
+                    BBTVTools.box-height = Math.max(0.01, Math.abs(self.normalized-y() - root.anchor-y));
+                } else { root.split = self.normalized-x(); }
+            }
+        }
+    }
+}
+
+export component BBTVToolsPanel inherits VerticalLayout {
+    in property <bool> audio-only;
+    /// The model module stays visible beside the other video tools.
+    in property <bool> upscale-only;
+    in property <string> clip-id;
+    changed clip-id => { BBTVTools.selection-changed(root.clip-id); }
+    property <int> operation: root.audio-only ? 3 : root.upscale-only ? 0 : Math.max(1, BBTVTools.operation);
+    property <bool> owns-task: root.operation == BBTVTools.operation;
+    property <bool> can-run: !BBTVTools.busy && (root.operation != 0
+        || (BBTVTools.model >= 0 && BBTVTools.model < BBTVTools.models.length
+            && !BBTVTools.unavailable-models[BBTVTools.model]));
+    property <bool> details-open;
+    property <string> shown-details: BBTVTools.error-details;
+    changed shown-details => { root.details-open = false; }
+    if BBTVTools.available: Section {
+        first: root.audio-only;
+        SectionHeader { title: root.audio-only ? "人声与伴奏" : root.upscale-only ? "AI模型放大" : "视频与声音工具"; }
+        SectionBody {
+            if !root.audio-only && !root.upscale-only: Row {
+                label: "功能";
+                Select { options: ["去除硬字幕", "插帧补帧", "人声与伴奏"];
+                    current: root.operation - 1; enabled: !BBTVTools.busy;
+                    changed(index) => { BBTVTools.choose(index + 1); } }
+            }
+            if root.operation == 0: Row {
+                label: "模型";
+                Select { options: BBTVTools.models; disabled: BBTVTools.unavailable-models;
+                    current <=> BBTVTools.model; placeholder: "未发现可用模型"; enabled: !BBTVTools.busy; }
+            }
+            if root.operation == 0 && BBTVTools.model >= 0 && BBTVTools.model < BBTVTools.model-reasons.length
+                && BBTVTools.model-reasons[BBTVTools.model] != "": Note { text: BBTVTools.model-reasons[BBTVTools.model]; }
+            if root.operation == 0: Row {
+                label: "倍率";
+                Select { options: ["2 倍", "4 倍"]; current: BBTVTools.scale == 4 ? 1 : 0; enabled: !BBTVTools.busy;
+                    changed(index) => { BBTVTools.scale = index == 1 ? 4 : 2; } }
+            }
+            if root.operation == 0: SwitchRow { label: "时序稳定"; checked <=> BBTVTools.temporal-stability; }
+            if root.operation == 0 && BBTVTools.face-restoration-available: SwitchRow {
+                label: "人脸修复"; checked <=> BBTVTools.face-restoration;
+            }
+            if root.operation == 1: Note { text: "相邻区域修复 · 固定字幕"; }
+            if root.operation == 1: Note { text: "先读取当前帧，在预览上拖出要去除的字幕区域。"; }
+            if root.operation == 1: Param { label: "左侧"; value <=> BBTVTools.box-x;
+                minimum: 0; maximum: 0.98; step: 0.01; fmt: ParamFormat.fraction; unit: "%"; unit-scale: 100; enabled: !BBTVTools.busy; }
+            if root.operation == 1: Param { label: "顶部"; value <=> BBTVTools.box-y;
+                minimum: 0; maximum: 0.98; step: 0.01; fmt: ParamFormat.fraction; unit: "%"; unit-scale: 100; enabled: !BBTVTools.busy; }
+            if root.operation == 1: Param { label: "宽度"; value <=> BBTVTools.box-width;
+                minimum: 0.01; maximum: 0.99; step: 0.01; fmt: ParamFormat.fraction; unit: "%"; unit-scale: 100; enabled: !BBTVTools.busy; }
+            if root.operation == 1: Param { label: "高度"; value <=> BBTVTools.box-height;
+                minimum: 0.01; maximum: 0.99; step: 0.01; fmt: ParamFormat.fraction; unit: "%"; unit-scale: 100; enabled: !BBTVTools.busy; }
+            if root.operation == 2: Row { label: "方法";
+                Select { options: ["光流", "RIFE 模型"]; disabled: [false, !BBTVTools.rife-available];
+                    details: ["处理器", BBTVTools.rife-available ? "显卡" : "模型未就绪"];
+                    current <=> BBTVTools.interpolation-method; enabled: !BBTVTools.busy; } }
+            if root.operation == 2: Param { label: "目标帧率"; value <=> BBTVTools.fps;
+                minimum: 1; maximum: 120; step: 1; default-value: 60; enabled: !BBTVTools.busy; }
+            if root.operation == 3: Note { text: "Demucs htdemucs · 人声与伴奏分别放入独立音轨，原声自动静音。"; }
+            if root.owns-task && BBTVTools.before.width > 0: ToolPreview {
+                region: root.operation == 1 && BBTVTools.after.width == 0;
+                before: BBTVTools.before; after: BBTVTools.after;
+            }
+            if root.owns-task && root.operation == 1 && BBTVTools.after.width > 0: Button {
+                label: "重新框选区域"; enabled: !BBTVTools.busy;
+                clicked => { BBTVTools.choose(1); }
+            }
+            if root.owns-task && BBTVTools.busy && BBTVTools.progress >= 0: Progress { value: BBTVTools.progress / 100; }
+            if root.owns-task && BBTVTools.stage != "": Rectangle {
+                height: 42px;
+                Text { x: Theme.pad; width: Math.max(1px, parent.width - Theme.pad * 2); height: parent.height;
+                    text: BBTVTools.stage + (BBTVTools.busy && BBTVTools.progress >= 0 ? " · " + Math.round(BBTVTools.progress) + "%" : "");
+                    color: Theme.fg-muted; font-size: Theme.fs; wrap: word-wrap; overflow: elide;
+                }
+            }
+            if root.owns-task && BBTVTools.error-details != "": Row {
+                Button { label: root.details-open ? "收起详情" : "错误详情"; ghost: true;
+                    clicked => { root.details-open = !root.details-open; }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                CopyChip { text: BBTVTools.error-details; }
+            }
+            if root.owns-task && root.details-open && BBTVTools.error-details != "": error-box := ResizeBox {
+                box-height: 132px; min-box: 80px; max-box: 200px;
+                content-height: error-text.preferred-height;
+                error-text := TextInput { y: error-box.pad-y; width: parent.width;
+                    height: Math.max(self.preferred-height, error-box.view-height);
+                    text: BBTVTools.error-details; read-only: true; single-line: false; wrap: word-wrap;
+                    color: Theme.fg-muted; font-family: Theme.font-technical; font-size: Theme.fs-sm;
+                }
+            }
+            Row {
+                if root.operation == 0 || root.operation == 1: Button {
+                    label: root.operation == 1 && BBTVTools.before.width == 0 ? "读取当前帧" : "预览当前帧";
+                    enabled: root.can-run;
+                    clicked => { if (!root.owns-task) { BBTVTools.choose(root.operation); } BBTVTools.execute(true); }
+                }
+                if root.operation == 0: Button { label: "刷新模型"; enabled: !BBTVTools.busy;
+                    clicked => { BBTVTools.refresh(); } }
+                Rectangle { horizontal-stretch: 1; }
+                Button {
+                    label: BBTVTools.busy ? (root.owns-task ? "取消" : "处理中") : root.operation == 0 ? "放大" : root.operation == 1 ? "去除字幕" : root.operation == 2 ? "开始补帧" : "分离声音";
+                    primary: !BBTVTools.busy; danger: BBTVTools.busy;
+                    enabled: BBTVTools.busy ? root.owns-task : root.can-run;
+                    clicked => { if (BBTVTools.busy) { BBTVTools.cancel(); } else { if (!root.owns-task) { BBTVTools.choose(root.operation); } BBTVTools.execute(false); } }
+                }
+            }
+        }
+    }
+}

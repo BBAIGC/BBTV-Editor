@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 BBTV contributors
+
+/// Optional optical-flow processing after the native timeline is rendered.
+export global BBTVInterpolation {
+    in property <bool> available;
+    in property <bool> busy;
+    in-out property <bool> enabled: false;
+    in-out property <float> fps: 60;
+    in property <bool> rife-available;
+    in-out property <int> method: 0;
+    callback apply(enabled: bool, fps: int);
+}

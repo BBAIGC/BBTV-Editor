@@ -1,0 +1,21 @@
+BBTV剪辑 · 开源组件说明
+
+BBTV剪辑基于 Concat 开源项目开发，原项目：
+https://github.com/jub0t/Concat
+Copyright (C) 2026 Jareer Abdullah and Concat contributors.
+Concat and its adaptations are licensed under GNU AGPL-3.0-or-later.
+The complete AGPL text is provided in LICENSE.txt.
+
+本仓库包含 Concat 界面的 React 移植适配与 editor-native/concat 完整原生源树。
+BBTV 增加画布会话、素材连接、启动和结果回传等集成。具体发行版所含代码、
+依赖和功能以该版本构建清单为准。保留上游版权、许可及第三方组件说明；
+本文件不表示尚未发布的开发版本已经发行。
+
+可独立导入视频、保存工程，并连接用户打开的本机 BBTV 画布。
+Electron 及其第三方许可随运行时提供；Concat 原生依赖许可随原生发行材料提供。
+
+源码仓库说明：README.md 与 docs/BBTV剪辑-开源来源与源码.md。
+每个发布版须提供与其二进制对应的完整源码、BBTV 修改和必要构建材料。
+已发布的 BBTV剪辑 0.1.1 对应源码：
+https://bbtv.ainivox.cn/editor/source/BBTV-Editor-0.1.1-source.zip
+该旧版源码地址不代表本开发分支或未来原生版本的对应源码。
