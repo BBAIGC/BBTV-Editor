@@ -2672,7 +2672,6 @@ export component EnhancePanel inherits Rectangle {
     /// The section is ticked: everything under the header answers.
     property <bool> live: root.selected.enhance-on;
     /// There is room to enlarge: under 2K on both sides.
-    property <bool> can-grow: root.selected.enhance-max-scale > 1.001;
 
     property <float> strength;
     property <float> scale;
@@ -2736,16 +2735,16 @@ export component EnhancePanel inherits Rectangle {
                         I18n.t("clipInspector.enhanceCustom"),
                     ];
                     current <=> root.original-mode;
-                    enabled: root.live && root.can-grow;
+                    enabled: root.live;
                     changed(index) => {
-                        root.enhance-scale(index == 0 ? 0 : root.scale);
+                        root.enhance-scale(index == 0 ? 0 : Math.max(0.05, root.scale));
                     }
                 }
             }
-            if root.can-grow: Param {
+            Param {
                 label: "";
                 value <=> root.scale;
-                minimum: 1;
+                minimum: 0.05;
                 maximum: root.selected.enhance-max-scale;
                 step: 0.05;
                 default-value: root.selected.enhance-auto-scale;
@@ -2781,7 +2780,7 @@ export component EnhancePanel inherits Rectangle {
                         vertical-alignment: center;
                     }
                     Rectangle { horizontal-stretch: 1; }
-                    Text {
+                    if root.scale >= 1: Text {
                         text: I18n.t("clipInspector.enhanceUpTo2k");
                         color: Theme.fg-dim;
                         font-size: Theme.fs-sm;
@@ -2793,7 +2792,7 @@ export component EnhancePanel inherits Rectangle {
                 text: root.selected.enhance-size-note;
             }
 
-            Param {
+            if root.selected.enhance-auto && root.scale >= 1: Param {
                 label: I18n.t("clipInspector.enhanceStrength");
                 value <=> root.strength;
                 minimum: 0;
@@ -2808,7 +2807,7 @@ export component EnhancePanel inherits Rectangle {
                 changed(v) => { root.enhance-strength(v); }
             }
 
-            if root.selected.enhance-preview: Comparison {
+            if root.selected.enhance-auto && root.selected.enhance-preview: Comparison {
                 before: root.selected.enhance-before;
                 after: root.selected.enhance-after;
                 before-label: I18n.t("clipInspector.enhanceBefore");
@@ -2822,11 +2821,11 @@ export component EnhancePanel inherits Rectangle {
             }
 
             Row {
-                Button {
+                if root.selected.enhance-auto: Button {
                     label: root.selected.enhance-preview
                         ? I18n.t("clipInspector.enhancePreviewAgain")
                         : I18n.t("clipInspector.enhancePreview");
-                    enabled: root.live && !root.selected.enhance-busy;
+                    enabled: root.live && root.scale >= 1 && !root.selected.enhance-busy;
                     clicked => { root.enhance-preview(); }
                 }
                 Rectangle { horizontal-stretch: 1; }
@@ -2837,6 +2836,7 @@ export component EnhancePanel inherits Rectangle {
                     primary: !root.running;
                     danger: root.running;
                     label: root.running ? I18n.t("clipInspector.enhanceTerminate")
+                        : !root.selected.enhance-auto ? I18n.t("clipInspector.enhanceScale")
                         : root.selected.enhance-linked ? I18n.t("clipInspector.enhanceAgain")
                         : I18n.t("clipInspector.enhanceRun");
                     enabled: root.running || (root.live && !root.selected.enhance-busy);
@@ -2844,7 +2844,7 @@ export component EnhancePanel inherits Rectangle {
                 }
             }
             // What a run would take, at the speed the preview measured.
-            if root.selected.enhance-preview: VerticalLayout {
+            if root.selected.enhance-auto && root.selected.enhance-preview: VerticalLayout {
                 padding-top: 4px;
                 StatRow {
                     label: I18n.t("clipInspector.enhanceEstimatedTime");

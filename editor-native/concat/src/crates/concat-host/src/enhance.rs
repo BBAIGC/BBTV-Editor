@@ -284,16 +284,20 @@ impl Enhancers {
         }
         let job = self.gate.begin("enhance")?;
         let cancel = job.cancel_handle();
-        let enhancer = self.loaded(&cancel, progress)?;
+        let enhancer = if request.scale < 1.0 || request.strength == 0.0 {
+            None
+        } else {
+            Some(self.loaded(&cancel, progress)?)
+        };
         if let Some(folder) = request.target.parent() {
             std::fs::create_dir_all(folder)
                 .map_err(|error| format!("{}: {error}", folder.display()))?;
         }
         progress(Progress::Analysing(0.0));
         let result = if request.still {
-            still(&enhancer, request)
+            still(enhancer.as_deref(), request)
         } else {
-            footage(&enhancer, request, &job, progress)
+            footage(enhancer.as_deref(), request, &job, progress)
         };
         result.map(|()| request.target.clone())
     }
@@ -336,7 +340,7 @@ impl Enhancers {
 
 /// One frame through the model, as a PNG: lossless, since the point was
 /// the detail.
-fn still(enhancer: &Enhancer, request: &EnhanceRequest) -> Result<(), String> {
+fn still(enhancer: Option<&Enhancer>, request: &EnhanceRequest) -> Result<(), String> {
     let mut decoder = Decoder::open(&request.media_path, &DecodeOptions::default().in_software())
         .map_err(|error| error.to_string())?;
     let frame = decoder
@@ -344,11 +348,11 @@ fn still(enhancer: &Enhancer, request: &EnhanceRequest) -> Result<(), String> {
         .map_err(|error| error.to_string())?
         .ok_or_else(|| format!("{} holds no picture", request.media_path))?;
     let (width, height) = vision::size_at(frame.width(), frame.height(), request.scale);
-    let enhanced = vision::mix(
-        enhancer.enhance(&frame, width, height)?,
-        &frame,
-        request.strength,
-    );
+    let enhanced = match enhancer {
+        Some(model) => vision::mix(model.enhance(&frame, width, height)?, &frame, request.strength),
+        None if request.scale < 1.0 => vision::area_resize(&frame, width, height),
+        None => vision::resize(&frame, width, height),
+    };
     let partial = request.target.with_extension("part.png");
     let written = (|| {
         let file = std::fs::File::create(&partial).map_err(|error| error.to_string())?;
@@ -379,7 +383,7 @@ fn still(enhancer: &Enhancer, request: &EnhanceRequest) -> Result<(), String> {
 /// names and moved into place only when whole, so a copy that is there is
 /// a copy that is complete.
 fn footage(
-    enhancer: &Enhancer,
+    enhancer: Option<&Enhancer>,
     request: &EnhanceRequest,
     job: &crate::jobs::Job,
     progress: &mut dyn FnMut(Progress),
@@ -407,6 +411,9 @@ fn footage(
     let partial_video = request.target.with_extension("part.mp4");
     let partial_muxed = request.target.with_extension("muxed.part.mp4");
     let mut options = DecodeOptions::default().in_software().threaded(2);
+    if enhancer.is_none() {
+        options = options.scaled_to(width, height);
+    }
     if let Some((start, _)) = request.span {
         options = options.starting_at(Rational::approximate(start).unwrap_or(Rational::ZERO));
     }
@@ -468,12 +475,13 @@ fn footage(
             if job.cancelled() {
                 return Err("enhance cancelled".to_owned());
             }
-            let enhanced = match &last {
-                Some((before, answer)) if before.pixels() == frame.pixels() => {
+            let enhanced = match (enhancer, &last) {
+                (None, _) => frame,
+                (_, Some((before, answer))) if before.pixels() == frame.pixels() => {
                     repeated += 1;
                     answer.clone()
                 }
-                _ => {
+                (Some(enhancer), _) => {
                     let model = enhancer.enhance(&frame, width, height)?;
                     lap(1, &mut t);
                     let enhanced = vision::mix(model, &frame, request.strength);

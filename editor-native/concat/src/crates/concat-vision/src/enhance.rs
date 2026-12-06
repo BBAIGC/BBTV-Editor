@@ -114,7 +114,7 @@ pub fn auto_scale(width: u32, height: u32) -> f32 {
 
 /// How many times larger a `width` by `height` picture comes out when the
 /// person asked for `asked`: zero or less is Auto, [`auto_scale`];
-/// otherwise the ask on the [`SCALE_STEP`] grid, held between once and
+/// otherwise the ask on the [`SCALE_STEP`] grid, held between one step and
 /// [`max_scale`]. The ask is a setting that outlives the clip it was made
 /// on, so 4x picked on a small clip and carried to a 4K one comes out
 /// once, not at 16K.
@@ -127,14 +127,14 @@ pub fn scale_of(asked: f32, width: u32, height: u32) -> f32 {
     if asked >= most - SCALE_STEP / 2.0 {
         return most;
     }
-    on_grid(asked + 1e-4).clamp(1.0, most)
+    on_grid(asked + 1e-4).clamp(SCALE_STEP, most)
 }
 
 /// The size a `width` by `height` picture comes out at `scale`: each side
 /// rounded and made even, which a video encoder wants, and never under 2.
 pub fn size_at(width: u32, height: u32, scale: f32) -> (u32, u32) {
     let side = |length: u32| {
-        let scaled = (length as f32 * scale.max(1.0)).round() as u32;
+        let scaled = (length as f32 * scale.max(SCALE_STEP)).round() as u32;
         (scaled & !1).max(2)
     };
     (side(width), side(height))
@@ -755,10 +755,11 @@ mod tests {
         assert!((scale_of(1.5, 640, 360) - 1.5).abs() < 1e-4);
         assert!((scale_of(1.53, 640, 360) - 1.5).abs() < 1e-4);
         assert!((scale_of(1.55, 640, 360) - 1.55).abs() < 1e-4);
-        // Past the limit falls to it; under once is once.
+        // Large pictures support a plain reduction as well as full-size restoration.
         assert_eq!(scale_of(4.0, 1920, 1080), max_scale(1920, 1080));
         assert_eq!(scale_of(3.0, 3840, 2160), 1.0);
-        assert_eq!(scale_of(0.5, 640, 360), 1.0);
+        assert_eq!(scale_of(0.5, 3840, 2160), 0.5);
+        assert_eq!(size_at(3840, 2160, 0.5), (1920, 1080));
     }
 
     #[test]

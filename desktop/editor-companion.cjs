@@ -6,6 +6,7 @@ const { createHash, randomUUID } = require('node:crypto');
 const { spawn, execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const execute = promisify(execFile);
+const { createAppUpdater } = require('./app-updates.cjs');
 
 const FEED = 'https://bbtv.ainivox.cn/editor/latest.json';
 const PRODUCT_ID = 'cn.ainivox.bbtv-editor';
@@ -17,11 +18,17 @@ const isCompatibleVersion = version => versionPattern.test(version || '') && ver
 function validateEditorManifest(value) {
   if (!value || value.productId !== PRODUCT_ID || !versionPattern.test(value.version || '') || !Number.isSafeInteger(value.size) || value.size <= 0 || value.size > 2 * 1024 ** 3 || !/^[a-f\d]{64}$/i.test(value.sha256 || '')) throw new Error('剪辑组件清单无效。');
   if (!isCompatibleVersion(value.version)) throw new Error(`当前下载提供的是旧版 BBTV剪辑 ${value.version}，请安装 ${MIN_EDITOR_VERSION} 或更新版本。`);
-  const filename = `BBTV-Editor-Setup-${value.version}.exe`, urls = value.urls || [value.url];
-  if (!Array.isArray(urls) || !urls.length || urls.length > 3) throw new Error('剪辑组件下载地址无效。');
+  const filename = `BBTV-Editor-Setup-${value.version}.exe`;
+  const primary = value.urls ?? [value.url], mirrors = value.mirrors ?? [];
+  if (!Array.isArray(primary) || !primary.length || !Array.isArray(mirrors) || primary.length + mirrors.length > 3) throw new Error('剪辑组件下载地址无效。');
+  const urls = [...new Set([...primary, ...mirrors])];
   for (const address of urls) {
     let url; try { url = new URL(address); } catch { throw new Error('剪辑组件下载地址无效。'); }
-    if (url.origin !== 'https://bbtv.ainivox.cn' || url.username || url.password || url.search || url.hash || url.pathname !== `/editor/download/${filename}`) throw new Error('剪辑组件下载地址无效。');
+    const official = url.origin === 'https://bbtv.ainivox.cn' && url.pathname === `/editor/download/${filename}`;
+    const github = url.origin === 'https://github.com' && url.pathname === `/BBAIGC/BBTV-AI-Canvas/releases/download/editor-v${value.version}/${filename}`;
+    const revision = url.pathname.split('/')[5];
+    const modelscope = url.origin === 'https://modelscope.cn' && /^[0-9a-f]{40}$/.test(revision || '') && url.pathname === `/models/BBAIGC/bbtv-releases/resolve/${revision}/editor/downloads/${filename}`;
+    if ((!official && !github && !modelscope) || url.username || url.password || url.search || url.hash) throw new Error('剪辑组件下载地址无效。');
   }
   return { productId: PRODUCT_ID, version: value.version, filename, urls, size: value.size, sha256: value.sha256.toLowerCase(), notes: typeof value.notes === 'string' ? value.notes.slice(0, 2000) : '' };
 }
@@ -122,17 +129,6 @@ function createEditorCompanion({ directory, env = process.env, fetcher = fetch, 
   const requiredVersion = () => release?.version && release.version.localeCompare(MIN_EDITOR_VERSION, undefined, { numeric: true }) > 0 ? release.version : MIN_EDITOR_VERSION;
   const snapshot = () => ({ ...state });
   const update = patch => { state = { ...state, ...patch }; onState?.(snapshot()); };
-  async function timedDownload(action, signal, request) {
-    let timer, aborted;
-    try {
-      signal.throwIfAborted();
-      return await Promise.race([action(), new Promise((_resolve, reject) => {
-        aborted = () => reject(signal.reason || new Error('剪辑组件下载已取消。'));
-        signal.addEventListener('abort', aborted, { once: true });
-        timer = setTimeout(() => request.abort(new Error('剪辑组件下载连接超时，请重试。')), timeoutMs);
-      })]);
-    } finally { clearTimeout(timer); if (aborted) signal.removeEventListener('abort', aborted); }
-  }
   async function locate() {
     let configured = '';
     const info = await fs.lstat(configFile).catch(() => null);
@@ -220,37 +216,35 @@ function createEditorCompanion({ directory, env = process.env, fetcher = fetch, 
     const active = new AbortController(); controller = active; installer = '';
     update({ phase: 'downloading', progress: 0, received: 0, total: release.size, message: '正在下载剪辑组件' });
     work = (async () => {
-      await fs.mkdir(downloads, { recursive: true });
-      const target = path.join(downloads, release.filename), temporary = `${target}.${randomUUID()}.part`;
-      let lastError;
-      for (const url of release.urls) {
-        let handle, reader, response; const request = new AbortController();
-        try {
-          active.signal.throwIfAborted();
-          const free = await fs.statfs(downloads); if (free.bavail * free.bsize < release.size + 100 * 1024 ** 2) throw new Error('剪辑组件保存目录空间不足。');
-          handle = await fs.open(temporary, 'wx', 0o600); const hash = createHash('sha256'); let received = 0, prefix = Buffer.alloc(0);
-          const signal = AbortSignal.any([active.signal, request.signal]);
-          response = await timedDownload(() => fetcher(url, { signal, redirect: 'error' }), signal, request);
-          if (!response.ok || !response.body || response.status !== 200) throw new Error('剪辑组件下载失败。');
-          const length = response.headers.get('content-length'); if (length !== null && Number(length) !== release.size) throw new Error('剪辑安装包大小不符。');
-          reader = response.body.getReader();
-          for (;;) {
-            const result = await timedDownload(() => reader.read(), signal, request); active.signal.throwIfAborted(); if (result.done) break;
-            const chunk = result.value; if (received + chunk.length > release.size) throw new Error('剪辑安装包超出清单大小。');
-            let offset = 0;
-            while (offset < chunk.length) { const result = await handle.write(chunk, offset, chunk.length - offset, received + offset); if (!result.bytesWritten) throw new Error('无法保存剪辑组件。'); offset += result.bytesWritten; }
-            if (prefix.length < 2) prefix = Buffer.concat([prefix, chunk]).subarray(0, 2);
-            hash.update(chunk); received += chunk.length; update({ received, progress: Math.min(99, Math.round(received / release.size * 100)) });
-          }
-          await handle.close(); handle = null;
-          if (received !== release.size || prefix.toString() !== 'MZ' || hash.digest('hex') !== release.sha256) throw new Error('剪辑安装包校验失败，未运行安装包。');
-          active.signal.throwIfAborted(); await fs.rename(temporary, target); installer = target;
-          update({ phase: 'ready', progress: 100, message: '剪辑组件下载完成，可以安装' }); return;
-        } catch (error) { lastError = error; }
-        finally { request.abort(); await reader?.cancel().catch(() => undefined); await handle?.close().catch(() => undefined); await response?.body?.cancel().catch(() => undefined); await fs.unlink(temporary).catch(() => undefined); }
-        if (active.signal.aborted) break;
+      const manifest = release;
+      const updater = createAppUpdater({
+        directory: downloads, currentVersion: '0.0.0', feed: FEED, downloadTimeoutMs: timeoutMs,
+        installerFilename: () => manifest.filename, manifestValidator: validateEditorManifest,
+        fetcher: (url, options) => url === FEED ? Promise.resolve(Response.json(manifest)) : fetcher(url, options),
+      });
+      const cancelTransfer = () => updater.cancel();
+      active.signal.addEventListener('abort', cancelTransfer, { once: true });
+      try {
+        let progress = await updater.check();
+        active.signal.throwIfAborted();
+        if (progress.phase === 'available') progress = await updater.download();
+        update({ received: 0, progress: Math.max(1, progress.progress || 0) });
+        while (progress.phase === 'downloading') {
+          if (active.signal.aborted) updater.cancel();
+          update({ received: progress.received, progress: progress.progress });
+          await new Promise(resolve => setTimeout(resolve, 50));
+          progress = updater.snapshot();
+        }
+        active.signal.throwIfAborted();
+        if (progress.phase !== 'ready') throw new Error(progress.message || '剪辑组件下载失败。');
+        const target = await updater.verifiedInstaller();
+        active.signal.throwIfAborted();
+        installer = target;
+        update({ phase: 'ready', received: manifest.size, progress: 100, message: '剪辑组件下载完成，可以安装' });
+      } finally {
+        active.signal.removeEventListener('abort', cancelTransfer);
+        updater.cancel();
       }
-      throw lastError || new Error('剪辑组件下载失败。');
     })().catch(error => { update({ phase: active.signal.aborted ? 'available' : 'error', progress: 0, message: active.signal.aborted ? '已取消下载' : error.message || '剪辑组件下载失败' }); log?.append('editor-companion-error', state.message); }).finally(() => { if (controller === active) controller = null; });
     return snapshot();
   }
@@ -287,8 +281,10 @@ function createEditorCompanion({ directory, env = process.env, fetcher = fetch, 
     update({ phase: 'installed', message: '已打开 BBTV剪辑' }); return snapshot();
   }
   return { snapshot, status, configure, check, download, cancel() { controller?.abort(); return snapshot(); }, prepareInstall, installationExecutables,
-    installationScheduled() { update({ phase: 'installing', message: '已保存，正在关闭 BBTV 并准备安装剪辑器' }); return snapshot(); },
-    installationCanceled() { update({ phase: 'ready', message: '已取消安装，当前工程继续保留' }); return snapshot(); },
+    installationPreparing(message = '正在保存工程并准备剪辑安装') { update({ installPending: true, message }); return snapshot(); },
+    installationScheduled() { update({ phase: 'installing', installPending: false, message: '已保存，正在关闭 BBTV 并准备安装剪辑器' }); return snapshot(); },
+    installationCanceled(message = '已取消安装，当前工程继续保留') { update({ phase: installer ? 'ready' : executable ? 'installed' : 'available', installPending: false, message }); return snapshot(); },
+    installationFailed(message) { update({ phase: installer ? 'ready' : 'error', installPending: false, message: message || '剪辑安装准备失败，请重试。' }); return snapshot(); },
     install, launch, waitForDownload: () => work || Promise.resolve() };
 }
 

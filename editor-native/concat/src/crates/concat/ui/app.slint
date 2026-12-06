@@ -197,6 +197,7 @@ export component App inherits Window {
     title: "BBTV剪辑";
     in property <bool> bbtv-enabled;
     in property <bool> bbtv-connected;
+    in property <string> editor-agent;
     callback bbtv-action(action: string);
     // The taskbar's and Alt-Tab's picture on Windows, and the window
     // list's on X11. A Mac takes its Dock icon from the bundle and ignores
@@ -1215,6 +1216,23 @@ export component App inherits Window {
         gone(token) => { root.toast-gone(token); }
         // The same action as Settings › About's, by the same callback.
         show-log => { root.settings-show-log(); }
+    }
+
+    if root.editor-agent != "": Rectangle {
+        x: 0; y: 0; width: root.width; height: root.height;
+        background: transparent;
+        border-width: 3px;
+        border-color: #56b4ff;
+        Rectangle {
+            x: (parent.width - self.width) / 2; y: 3px;
+            width: activity.preferred-width + 20px; height: 23px;
+            background: #12344e; border-radius: 4px;
+            activity := Text {
+                text: root.editor-agent + " 正在操作剪辑器";
+                color: #e8f5ff; font-size: 13px;
+                horizontal-alignment: center; vertical-alignment: center;
+            }
+        }
     }
 
     // Over the workspace and both sheets, under the menus. A tooltip has to

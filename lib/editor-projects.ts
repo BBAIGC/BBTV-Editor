@@ -1,3 +1,4 @@
+import { localMediaPath } from './local-media-paths';
 import { randomUUID } from 'node:crypto';
 import { lstat, mkdir, readFile, readdir, rename, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -39,7 +40,7 @@ export async function listEditorProjects() {
 export async function saveEditorProject(raw: unknown, id?: string): Promise<EditorProject> {
   local(); const input = normalizeInput(raw), previous = id ? await readEditorProject(id) : undefined;
   for (const media of [input.project.sourceVideo, input.project.cleanVideo, input.project.renderedVideo, input.resultMedia].filter(Boolean)) {
-    const name = media!.url.split('/').at(-1)!, info = await lstat(path.join(getLocalDataDirectory(), 'media', name)).catch(() => null);
+    const name = media!.url.split('/').at(-1)!, info = await lstat(await localMediaPath(name)).catch(() => null);
     if (!info?.isFile() || info.isSymbolicLink() || !info.size || info.size > 200 * 1024 * 1024) throw new EditorProjectError('工程引用的视频不在本机，请重新导入视频。', 422);
   }
   const now = new Date().toISOString(), project: EditorProject = { id: id || randomUUID(), ...input, createdAt: previous?.createdAt || now, updatedAt: now };

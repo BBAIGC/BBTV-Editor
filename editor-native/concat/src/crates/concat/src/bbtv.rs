@@ -229,10 +229,22 @@ pub fn attach(app: &App, studio: &mut Studio) -> slint::Timer {
         });
     }
     let sequence = std::cell::Cell::new(0_u64);
+    let last_authority = std::cell::Cell::new(None);
+    let presence_until = std::cell::Cell::new(None::<std::time::Instant>);
     let weak = app.as_weak();
     let timer = slint::Timer::default();
     timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(300), move || {
         let Some(session) = SESSION.as_ref() else { return; };
+        let authorized = crate::automation::operation_monitor().is_some();
+        if last_authority.replace(Some(authorized)) != Some(authorized) {
+            emit("mcp-authority", json!({ "enabled": authorized }));
+        }
+        if let Some(deadline) = presence_until.get() {
+            if !authorized || std::time::Instant::now() >= deadline {
+                if let Some(app) = weak.upgrade() { app.set_editor_agent("".into()); }
+                presence_until.set(None);
+            }
+        }
         let Ok(bytes) = std::fs::read(&session.command_file) else { return; };
         if bytes.len() > 2 * 1024 * 1024 { return; }
         let Ok(command) = serde_json::from_slice::<Value>(&bytes) else { return; };
@@ -240,6 +252,15 @@ pub fn attach(app: &App, studio: &mut Studio) -> slint::Timer {
         if number <= sequence.get() { return; }
         sequence.set(number);
         let Some(app) = weak.upgrade() else { return; };
+        if command["action"] == "mcp-action" || command["action"] == "mcp-captions" {
+            if !authorized {
+                emit("mcp-result", json!({ "requestId": command["requestId"], "ok": false, "error": "剪辑器自动化已关闭。" }));
+                emit("ack", json!({ "sequence": number }));
+                return;
+            }
+            app.set_editor_agent(command["agentName"].as_str().filter(|name| !name.is_empty()).unwrap_or("AI").into());
+            presence_until.set(Some(std::time::Instant::now() + std::time::Duration::from_secs(5)));
+        }
         crate::bbtv_tools::receive(&app, &command);
         crate::panes::captions::receive(&command);
         if let Some(connected) = command["connected"].as_bool() { app.set_bbtv_connected(connected); }

@@ -253,7 +253,19 @@ fn execute(studio: &mut Studio, app: &App, preview: bool) {
             return;
         }
         options["model"] = json!(model.unwrap());
-        options["scale"] = json!(if tools.get_scale() == 4 { 4 } else { 2 });
+        match tools.get_output_mode() {
+            3 => {
+                options["outputMode"] = json!("long-edge");
+                options["targetPixels"] = json!(tools.get_target_pixels().clamp(2.0, 16_384.0) as i64);
+            }
+            4 => {
+                options["outputMode"] = json!("short-edge");
+                options["targetPixels"] = json!(tools.get_target_pixels().clamp(2.0, 16_384.0) as i64);
+            }
+            1 => options["scale"] = json!(2),
+            2 => options["scale"] = json!(4),
+            _ => options["scale"] = json!(if tools.get_scale() == 4 { 4 } else { 2 }),
+        }
         options["quality"] = json!(if tools.get_quality() == 0 {
             "fast"
         } else {
@@ -577,6 +589,22 @@ fn mcp_action(command: &Value, activity: Option<Activity>) {
                     return Err("放大倍率须为2或4。".into());
                 }
                 tools.set_scale(scale as i32);
+                tools.set_output_mode(if scale == 4 { 2 } else { 1 });
+            } else if let Some(mode) = options["outputMode"].as_str() {
+                let mode_index = match mode {
+                    "long-edge" => 3,
+                    "short-edge" => 4,
+                    "scale" => 0,
+                    _ => return Err("输出尺寸模式无效。".into()),
+                };
+                tools.set_output_mode(mode_index);
+                if mode_index >= 3 {
+                    let pixels = options["targetPixels"].as_i64().ok_or("缺少目标边长。")?;
+                    if !(2..=16_384).contains(&pixels) || pixels % 2 != 0 {
+                        return Err("目标边长须为2至16384之间的偶数像素。".into());
+                    }
+                    tools.set_target_pixels(pixels as f32);
+                }
             }
             if let Some(value) = options["quality"].as_str() {
                 tools.set_quality(if value == "fast" { 0 } else { 1 });

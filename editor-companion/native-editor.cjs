@@ -304,6 +304,11 @@ function createNativeEditorBridge({ executable, directory, fetcher = fetch, spaw
   async function handleEvent(record, event) {
     if (!event || typeof event.type !== 'string' || event.projectDirectory && path.resolve(event.projectDirectory) !== path.resolve(record.projectDirectory)) return;
     const body = event.body || event;
+    if (event.type === 'mcp-authority') {
+      record.editorEpoch = body.enabled === true ? randomUUID() : null;
+      await advertiseEditor(record);
+      return;
+    }
     if (event.type === 'check-updates') {
       void Promise.resolve(onCheckUpdates?.()).then(state => {
         if (state && typeof state.message === 'string') return command(record, 'update-status', { message: state.message });
@@ -315,12 +320,20 @@ function createNativeEditorBridge({ executable, directory, fetcher = fetch, spaw
     if (await captions.handle(record, event.type, body) || tools.handle(record, event.type, body)) return;
     if (event.type === 'mcp-request') {
       if (!/^[a-z0-9-]{8,80}$/.test(body.requestId || '')) return;
+      if ('editorEpoch' in body && (!record.editorEpoch || body.editorEpoch !== record.editorEpoch)) {
+        await atomicJson(path.join(record.directory, `mcp-${body.requestId}.json`), { accepted: false, error: '剪辑授权已结束。' });
+        return;
+      }
+      if (body.editorEpoch && body.toolAction === 'catalog') {
+        await command(record, 'mcp-action', body);
+        return;
+      }
       if (body.toolAction === 'catalog') { await tools.catalog(record); await captions.status(record); await atomicJson(path.join(record.directory, `mcp-${body.requestId}.json`), { accepted: true, requestId: body.requestId }); }
       else await command(record, body.captionAction ? 'mcp-captions' : 'mcp-action', body);
       return;
     }
     if (event.type === 'mcp-reply' || event.type === 'mcp-result') {
-      if (/^[a-z0-9-]{8,80}$/.test(body.requestId || '')) await atomicJson(path.join(record.directory, `mcp-${body.requestId}.json`), body); return;
+      if (/^[a-z0-9-]{8,80}$/.test(body.requestId || '')) await atomicJson(path.join(record.directory, `mcp-${body.requestId}.json`), { ...body, ...(record.mcpState && { state: record.mcpState }) }); return;
     }
     if (event.type === 'ready') { const project = record.session ? savedProject(record) : undefined; await patch(record, { ready: true, status: 'editing', stage: '正在剪辑中', progress: null, nativeProjectDirectory: record.projectDirectory, ...(project ? { project } : {}) }); record.ready = true; record.connected = await canvasConnected(record); await command(record, 'focus', { operation: record.session?.operation || 'trim' }); void captions.status(record).catch(error => log?.('native-captions', error.message)); notify(record, 'ready'); }
     else if (event.type === 'exporting') patchToolActivity(record, { status: 'running', stage: body.stage || '正在导出剪辑', progress: typeof body.progress === 'number' ? Math.max(0, Math.min(100, body.progress)) : null });
@@ -416,6 +429,22 @@ function createNativeEditorBridge({ executable, directory, fetcher = fetch, spaw
       if (session.status === 'closed') record.helpers.delete(id);
     }
   }
+  async function advertiseEditor(record) {
+    const listing = path.join(sessionRoot, 'live', path.basename(record.directory));
+    const descriptor = path.join(record.directory, 'canvas-mcp.json');
+    if (!record.editorEpoch || record.finished) {
+      await Promise.all([listing, descriptor].map(file => fsp.unlink(file).catch(error => { if (error.code !== 'ENOENT') throw error; })));
+      record.advertised = false;
+      return;
+    }
+    await atomicJson(descriptor, { epoch: record.editorEpoch, name: record.session?.sourceData?.title || path.basename(record.projectDirectory), updatedAt: Date.now() });
+    if (!record.advertised) {
+      await fsp.mkdir(path.dirname(listing), { recursive: true });
+      await atomicJson(listing, { pid: process.pid });
+    }
+    record.advertised = true;
+    record.advertisedAt = Date.now();
+  }
   async function begin(record) {
     record.lifetime = new AbortController();
     await fsp.mkdir(record.directory, { recursive: true });
@@ -453,12 +482,13 @@ function createNativeEditorBridge({ executable, directory, fetcher = fetch, spaw
       if (record.finished) return; record.finished = true; record.lifetime.abort(); clearInterval(record.timer); captions.cancel(record); tools.close(record);
       while (polling) await new Promise(resolve => setTimeout(resolve, 30));
       try { await flush(); await pollHelpers(record); if (record.connected !== false) await patch(record, { status: 'closed', stage: '已关闭剪辑' }); } catch (error) { log?.('native-close', error.message); }
-      finally { active.delete(record.key); notify(record, 'closed'); closeResolve(); }
+      finally { await advertiseEditor(record).catch(error => log?.('native-close', error.message)); active.delete(record.key); notify(record, 'closed'); closeResolve(); }
     };
     record.timer = setInterval(async () => {
       if (polling || record.finished) return; polling = true;
       try {
         await flush();
+        if (record.editorEpoch && Date.now() - record.advertisedAt > 3000) await advertiseEditor(record);
         if (record.helpers.size && Date.now() - helpersAt > 700) { helpersAt = Date.now(); await pollHelpers(record); }
         if (!heartbeatTask && Date.now() - heartbeatAt > heartbeatMs) {
           heartbeatAt = Date.now();

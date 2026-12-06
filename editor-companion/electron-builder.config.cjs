@@ -24,6 +24,7 @@ module.exports = {
   ],
   electronDist: path.join(project,'output/build-tools/electron'),
   asar: true, electronFuses, npmRebuild: false, buildDependenciesFromSource: false,
+  beforePack: () => require('../scripts/package-editor-source.cjs').rejectSharedEditorPackage(),
   afterPack: async context => {
     if (!require('node:fs').existsSync(path.join(context.appOutDir, 'resources/editor-native/BBTV-Editor.exe'))) throw new Error('Full native editor executable is missing.');
     if (!runtimeRoot) throw new Error('Standalone editor runtime is missing.');

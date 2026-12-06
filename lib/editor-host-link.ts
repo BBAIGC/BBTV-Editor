@@ -1,3 +1,4 @@
+import { localMediaPath } from './local-media-paths';
 import { lstat, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { homedir } from 'node:os';
@@ -34,7 +35,7 @@ export async function requestCanvasEditorHost(endpoint: string, init: RequestIni
 async function localMediaFile(media: CanvasNodeMedia) {
   const name = /^\/api\/local-media\/([a-f0-9-]{36}\.(?:mp4|webm|mov|wav|m4a|mp3|aac|ogg|weba|flac))$/i.exec(media.url)?.[1];
   if (!name) throw new Error('剪辑素材尚未保存在本机。');
-  const filename = path.join(getLocalDataDirectory(), 'media', name), info = await lstat(filename);
+  const filename = await localMediaPath(name), info = await lstat(filename);
   if (!info.isFile() || info.isSymbolicLink() || !info.size || info.size > 200 * 1024 ** 2) throw new Error('剪辑素材不存在或超过限制。');
   return { filename, name };
 }

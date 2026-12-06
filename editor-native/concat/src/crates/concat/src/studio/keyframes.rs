@@ -1555,7 +1555,7 @@ impl Studio {
             readout.source = format!("{width} × {height}");
             readout.output = format!("{ow} × {oh}");
         }
-        readout.size_note = if readout.max_scale <= 1.0 {
+        readout.size_note = if readout.max_scale <= 1.0 && scale >= 1.0 {
             t("studio.enhanceAt2k")
         } else {
             String::new()

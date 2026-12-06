@@ -1,3 +1,4 @@
+import { localMediaPath } from './local-media-paths';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { lstat, mkdir, readFile, readdir, rename, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -55,7 +56,7 @@ function authorize(stored: StoredSession, access: EditorSessionAccess) {
 async function assertSource(stored: StoredSession) {
   if (stored.standalone) {
     const file = stored.sourceVideoUrl.match(/^\/api\/local-media\/([a-f0-9-]{36}\.(?:mp4|webm|mov))$/i)?.[1];
-    const info = file ? await lstat(path.join(getLocalDataDirectory(), 'media', file)).catch(() => null) : null;
+    const info = file ? await lstat(await localMediaPath(file)).catch(() => null) : null;
     if (!info?.isFile() || info.isSymbolicLink() || !info.size) fail('剪辑源视频已失效，请重新导入。', 409);
     return;
   }
@@ -123,7 +124,7 @@ export async function createStandaloneEditorSession(input: unknown) {
 async function createProcessSession(parent: StoredSession, input: unknown) {
   const raw = recordOf(input), operation = text(raw.operation, 40), media = mediaFrom(raw.media, 'video');
   if (!OPERATIONS.includes(operation)) fail('剪辑工具无效。');
-  const file = await lstat(path.join(getLocalDataDirectory(), 'media', media.url.split('/').at(-1)!)).catch(() => null);
+  const file = await lstat(await localMediaPath(media.url.split('/').at(-1)!)).catch(() => null);
   if (!file?.isFile() || file.isSymbolicLink() || !file.size || file.size > 200 * 1024 * 1024) fail('剪辑工具源视频不存在或超过大小限制。', 422);
   const project = normalizeCanvasVideoEditProject(raw.project);
   if (!project || project.sourceVideo.url !== media.url) fail('剪辑工具工程无效。');
@@ -176,7 +177,7 @@ export async function updateEditorSession(id: string, access: EditorSessionAcces
     if (raw.resultMedia !== undefined) { resultMedia = mediaFrom(raw.resultMedia, 'video'); if (raw.outputs === undefined) outputs = [{ kind: 'video', label: '剪辑结果', media: resultMedia }]; }
     if (status === 'success' && !outputs?.length) fail('剪辑成功状态需要真实媒体结果。');
     for (const output of raw.outputs !== undefined || raw.resultMedia !== undefined ? outputs || [] : []) {
-      const info = await lstat(path.join(getLocalDataDirectory(), 'media', output.media.url.split('/').at(-1)!)).catch(() => null);
+      const info = await lstat(await localMediaPath(output.media.url.split('/').at(-1)!)).catch(() => null);
       if (!info?.isFile() || info.isSymbolicLink() || !info.size || info.size > (output.kind === 'video' ? 200 : 50) * 1024 * 1024) fail('剪辑结果文件不存在或超过大小限制。', 422);
     }
     let progress = raw.progress === undefined ? stored.progress : raw.progress === null ? null : Number(raw.progress);

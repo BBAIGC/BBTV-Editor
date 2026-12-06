@@ -17,6 +17,8 @@ export global BBTVTools {
     in-out property <int> model: -1;
     in property <bool> face-restoration-available;
     in-out property <int> scale: 2;
+    in-out property <int> output-mode: 0;
+    in-out property <float> target-pixels: 1280;
     in-out property <int> quality: 1;
     in-out property <bool> temporal-stability: true;
     in-out property <bool> face-restoration: false;
@@ -133,9 +135,11 @@ export component BBTVToolsPanel inherits VerticalLayout {
                 && BBTVTools.model-reasons[BBTVTools.model] != "": Note { text: BBTVTools.model-reasons[BBTVTools.model]; }
             if root.operation == 0: Row {
                 label: "倍率";
-                Select { options: ["2 倍", "4 倍"]; current: BBTVTools.scale == 4 ? 1 : 0; enabled: !BBTVTools.busy;
-                    changed(index) => { BBTVTools.scale = index == 1 ? 4 : 2; } }
+                Select { options: ["自动（模型倍率）", "2 倍", "4 倍", "最长边", "最短边"]; current: BBTVTools.output-mode; enabled: !BBTVTools.busy;
+                    changed(index) => { BBTVTools.output-mode = index; if (index == 1) { BBTVTools.scale = 2; } else if (index == 2) { BBTVTools.scale = 4; } } }
             }
+            if root.operation == 0 && BBTVTools.output-mode >= 3: Param { label: BBTVTools.output-mode == 3 ? "最长边" : "最短边"; value <=> BBTVTools.target-pixels;
+                minimum: 2; maximum: 16384; step: 2; default-value: 1280; enabled: !BBTVTools.busy; }
             if root.operation == 0: SwitchRow { label: "时序稳定"; checked <=> BBTVTools.temporal-stability; }
             if root.operation == 0 && BBTVTools.face-restoration-available: SwitchRow {
                 label: "人脸修复"; checked <=> BBTVTools.face-restoration;

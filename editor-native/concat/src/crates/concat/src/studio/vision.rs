@@ -445,7 +445,7 @@ impl Studio {
     /// see `concat_vision::enhance::scale_of`.
     pub fn clip_enhance_scale(&mut self, scale: f32) {
         self.enhance_scale = if scale > 0.0 {
-            scale.clamp(1.0, 4.0)
+            scale.clamp(concat_vision::enhance::SCALE_STEP, 4.0)
         } else {
             0.0
         };
@@ -516,6 +516,7 @@ impl Studio {
     /// few tiles, not a file - and nothing is written or re-pointed, so the
     /// clip is as it was whatever comes of it.
     pub fn clip_enhance_preview(&mut self) {
+        if self.enhance_scale > 0.0 { return; }
         let Some(id) = self.sole_selection() else {
             return;
         };
@@ -646,7 +647,8 @@ impl Studio {
             return;
         }
         let scale = self.enhance_scale_of(&media);
-        let strength = self.enhance_strength;
+        // Custom size uses the decoder's resampler for either direction.
+        let strength = if self.enhance_scale > 0.0 || scale < 1.0 { 0.0 } else { self.enhance_strength };
         let still = clip.kind == model::ClipKind::Image;
         // The span the clip shows of the original, and a second either side
         // so a small trim after is still inside the copy: the work is the
