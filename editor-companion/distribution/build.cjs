@@ -66,6 +66,19 @@ async function main() {
     directories: { app: application, output: path.join(outDir, 'package') },
     files: applicationFiles,
     extraResources, asar: true, npmRebuild: false, electronFuses: { onlyLoadAppFromAsar: true, enableEmbeddedAsarIntegrityValidation: true },
+    afterPack: async ({ appOutDir }) => {
+      const original = path.join(resources, 'next'), packaged = path.join(appOutDir, 'resources/next');
+      const dependencies = JSON.parse(fs.readFileSync(path.join(original, 'runtime-dependencies.json'))).files;
+      for (const { path: name, bytes, sha256: expected } of dependencies) {
+        if (!name.startsWith('node_modules/') || name.split('/').includes('..') || name.includes('\\')) throw Error('Invalid published runtime dependency ' + name);
+        const from = path.join(original, name), to = path.join(packaged, name);
+        assert.equal(fs.statSync(from).size, bytes);
+        assert.equal(sha256(from), expected);
+        fs.mkdirSync(path.dirname(to), { recursive: true });
+        fs.copyFileSync(from, to);
+        assert.equal(sha256(to), expected);
+      }
+    },
     forceCodeSigning: mode === 'signed', win: { executableName: 'BBTV-Editor', icon, artifactName: 'BBTV-Editor-Setup-${version}.${ext}' },
     nsis: { include: path.join(component, 'installer.nsh'), oneClick: false, perMachine: false, allowElevation: false, allowToChangeInstallationDirectory: true, createDesktopShortcut: true, createStartMenuShortcut: true, shortcutName: 'BBTV剪辑', uninstallDisplayName: 'BBTV剪辑', installerIcon: icon, uninstallerIcon: icon, installerHeaderIcon: icon },
   } });
