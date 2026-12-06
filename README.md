@@ -18,7 +18,7 @@ python scripts/build-editor-native.py --version 0.2.7 --profile app
 
 `editor-companion/` 是 Electron 窗口、更新、原生剪辑工具与安装器集成。`app/editor/`、`app/api/editor-*/`、`components/editor-*`、`desktop/editor-*` 及 `lib/editor-*` 保存剪辑网页和会话适配。发行安装器还嵌入 BBTV 画布 0.1.53 的 Next.js 服务。重建完整安装器需要该版画布运行时与构建环境。
 
-本仓库按 0.2.7 已发布对应源码存档提取各源码文件。原生可执行文件和 Windows 安装包的最终 SHA-256 记录在对应版本构建清单中。[官方版本清单](https://bbtv.ainivox.cn/editor/latest.json)
+标签 `v0.2.7` 记录原生编辑器和集成代码的源码快照。Windows 安装器的发布状态、版本和校验值以官方版本清单为准。[官方版本清单](https://bbtv.ainivox.cn/editor/latest.json)
 
 ## 许可证
 
