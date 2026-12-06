@@ -1,0 +1,14 @@
+{
+  "host": "BBTV剪辑 0.2.6 / BBTV画布 0.1.53",
+  "buildId": "gLEAozNEgNArvXjC1thKd",
+  "installer": {
+    "url": "https://github.com/BBAIGC/BBTV-AI-Canvas/releases/download/v0.1.53/BBTV-Editor-Setup-0.2.6.exe",
+    "sha256": "8a459986e1b452c40f211bf86ee76f7575ba17505f476ccad52c644d3db0b93d",
+    "size": 357678674
+  },
+  "source": {
+    "url": "https://github.com/BBAIGC/BBTV-AI-Canvas/releases/download/v0.1.53/BBTV-Editor-0.2.6-source.zip",
+    "sha256": "67efc6fe688b5c84f8b117ce6fd4a9e11e8e56277baf19ffbd2239a0b705a0d5",
+    "size": 68428549
+  }
+}
