@@ -192,6 +192,7 @@ function createNativeEditorBridge({ executable, directory, fetcher = fetch, spaw
           for (const clip of clips) {
           const result = await mcp.tool('clips_add_sequence', { path: projectDirectory, mediaIds: [mediaId], start: at, ...(lane ? { trackId: lane } : {}) }); const clipId = result.createdId;
           const nativeClip = result.timeline?.clips?.find(item => item.id === clipId), sourceDuration = source.durationSec || nativeClip?.duration;
+          record.sourceDuration ||= sourceDuration;
           lane ||= nativeClip?.track || nativeClip?.trackId;
           if (clipId && sourceDuration && clip.end > clip.start) {
             if (clip.start > 0) await mcp.tool('clip_trim', { path: projectDirectory, clipId, edge: 'start', delta: clip.start, ripple: false });
@@ -204,7 +205,8 @@ function createNativeEditorBridge({ executable, directory, fetcher = fetch, spaw
           }
           }
         };
-        const clips = session.project?.document?.clips || [{ start: 0, end: source.durationSec || imported.media?.find(item => item.id === mediaId)?.duration || 0, speed: 1, volume: 1 }];
+        record.sourceDuration = source.durationSec || imported.media?.find(item => item.id === mediaId)?.duration;
+        const clips = session.project?.document?.clips || [{ start: 0, end: record.sourceDuration || 0, speed: 1, volume: 1 }];
         await placeClips(clips);
         const tracks = session.project?.document?.tracks || [], nativeTracks = new Map();
         for (const track of tracks) {
@@ -256,7 +258,7 @@ function createNativeEditorBridge({ executable, directory, fetcher = fetch, spaw
   }
   function savedProject(record, media) {
     const source = record.session?.project?.sourceVideo || record.session?.sourceData?.video || media;
-    return { ...(record.session?.project || { version: 1, sourceVideo: source, document: { clips: [{ id: 'native-source', start: 0, end: Math.min(600, source.durationSec || media.durationSec || 600), speed: 1, volume: 1, muted: false }], audio: { url: '', offset: 0, volume: 1, muted: false } }, subtitleTimebase: 'timeline' }), nativeProjectDirectory: record.projectDirectory, ...(media ? { renderedVideo: media } : {}) };
+    return { ...(record.session?.project || { version: 1, sourceVideo: source, document: { clips: [{ id: 'native-source', start: 0, end: Math.min(600, source?.durationSec || record.sourceDuration || media?.durationSec || 600), speed: 1, volume: 1, muted: false }], audio: { url: '', offset: 0, volume: 1, muted: false } }, subtitleTimebase: 'timeline' }), nativeProjectDirectory: record.projectDirectory, ...(media ? { renderedVideo: media } : {}) };
   }
   async function saveStandalone(record, media, event) {
     const project = savedProject(record, media), titles = { subtitles: '字幕版视频', speed: '变速视频', mix_audio: '配乐视频', interpolate: '插帧视频' }, title = titles[record.lastOperation] || '剪辑结果';

@@ -53,11 +53,14 @@ export async function liveEditorWindows() {
   }));
   return live.filter(item => item !== null);
 }
-export async function invokeEditorWindow(captions: boolean, values: Record<string, unknown>, agentName: string, signal: AbortSignal) {
+export async function invokeEditorWindow(captions: boolean, values: Record<string, unknown>, agentName: string, signal: AbortSignal,
+  authorization?: { permitted?: ReadonlyMap<string,string>; resolved: (id:string,epoch:string)=>void; confirmed: (id:string,epoch:string)=>void }) {
   const root = sessionsRoot(), editors = await liveEditorWindows();
   const id = typeof values.editorId === 'string' ? values.editorId : editors.length === 1 ? editors[0].editorId : '';
   if (!root || !editors.some(editor => editor.editorId === id)) throw Error(editors.length > 1 ? '请选择剪辑窗口 editorId。' : '请打开剪辑器，并在设置的自动化页开启脚本与应用。');
   const { directory, epoch } = await readWindow(root, id);
+  if (authorization?.permitted && authorization.permitted.get(id)!==epoch) throw Error('本次会话没有此剪辑窗口的持续授权。');
+  authorization?.resolved(id,epoch);
   const { editorId: _editorId, requestId: _requestId, action, ...parameters } = values;
   if (['run', 'preview', 'generate', 'select'].includes(String(action)) && !values.clipId) throw Error('请选择已有的 clipId。');
   const requestId = randomUUID(), receipt = path.join(directory, `mcp-${requestId}.json`);
@@ -76,6 +79,7 @@ export async function invokeEditorWindow(captions: boolean, values: Record<strin
       const result = await readObject(receipt, 1024 * 1024);
       await unlink(receipt).catch(() => {});
       if (result.error || result.ok === false || result.accepted === false) throw Error(String(result.error || '剪辑器未接受操作。'));
+      authorization?.confirmed(id,epoch);
       return { editorId: id, result };
     } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
     await delay(100, undefined, { signal });
