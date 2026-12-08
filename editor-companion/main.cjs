@@ -13,7 +13,7 @@ const { createAppUpdater } = app.isPackaged ? require(path.join(process.resource
 const { validateEditorManifest } = app.isPackaged ? require(path.join(process.resourcesPath, 'desktop/editor-companion.cjs')) : require('../desktop/editor-companion.cjs');
 const { registerEditorInstallation } = app.isPackaged ? require(path.join(process.resourcesPath, 'desktop/editor-host-discovery.cjs')) : require('../desktop/editor-host-discovery.cjs');
 
-const PRODUCT = 'BBTV剪辑', pages = new Map();
+const PRODUCT = 'BBTV剪辑台', pages = new Map();
 app.setName(PRODUCT);
 const customProfile = process.env.BBTV_EDITOR_USER_DATA_DIR;
 app.setPath('userData', customProfile && path.isAbsolute(customProfile) ? customProfile : path.join(process.env.LOCALAPPDATA || app.getPath('appData'), 'BBTV-Editor'));
@@ -39,7 +39,7 @@ async function openEditor(session) {
   if (startupError) return createWindow(session);
   if (!nativeEditor.available()) {
     if (!app.isPackaged) return createWindow(session);
-    return createWindow(session, '完整剪辑组件缺失，请重新安装 BBTV剪辑。');
+    return createWindow(session, '完整剪辑组件缺失，请重新安装 BBTV剪辑台。');
   }
   const key = session?.url || 'standalone'; nativeSessions.add(key);
   try {

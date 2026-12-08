@@ -194,7 +194,7 @@ export {
     NewVoiceData,
 }
 export component App inherits Window {
-    title: "BBTV剪辑";
+    title: root.on-start || root.project-name == "" ? "BBTV剪辑台" : root.project-name + " · BBTV剪辑台";
     in property <bool> bbtv-enabled;
     in property <bool> bbtv-connected;
     in property <string> editor-agent;

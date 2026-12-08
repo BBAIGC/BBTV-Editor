@@ -672,7 +672,7 @@ impl SettingsPane {
     /// [`SettingsMsg::UpdatesFetched`].
     fn check_updates(&mut self) {
         if crate::bbtv::enabled() {
-            self.update_status = "正在检查 BBTV剪辑 更新…".into();
+            self.update_status = "正在检查 BBTV剪辑台 更新…".into();
             crate::bbtv::emit("check-updates", serde_json::json!({}));
             return;
         }
@@ -880,7 +880,7 @@ impl SettingsPane {
         } } });
         let configuration = serde_json::to_string_pretty(&configuration).unwrap_or_default();
         let tools = concat_mcp::tools::catalogue().into_iter().map(|tool| tool.name).collect::<Vec<_>>().join("、");
-        format!("请连接我正在使用的 BBTV剪辑，通过 MCP 完成我交代的剪辑任务。\n\nMCP 配置：\n{configuration}\n\n启动程序：{}\n启动参数：--mcp window\n原生 API 地址：{address}（TCP JSON-RPC，MCP 客户端使用上面的 stdio 配置）。\n访问令牌：{}\n\n保持 BBTV剪辑窗口打开，并在设置的自动化页启用连接。window 模式连接当前程序，不回退到另一个无界面工程。先调用 concat_version 和 timeline_read 读取真实能力与工程，再执行需要的工具。所有时间单位、参数和模型以工具返回为准；遇到失败先读取真实错误，不能假称完成。可用工具：{tools}。", executable.display(), server.token())
+        format!("请连接我正在使用的 BBTV剪辑台，通过 MCP 完成我交代的剪辑任务。\n\nMCP 配置：\n{configuration}\n\n启动程序：{}\n启动参数：--mcp window\n原生 API 地址：{address}（TCP JSON-RPC，MCP 客户端使用上面的 stdio 配置）。\n访问令牌：{}\n\n保持 BBTV剪辑台窗口打开，并在设置的自动化页启用连接。window 模式连接当前程序，不回退到另一个无界面工程。先调用 concat_version 和 timeline_read 读取真实能力与工程，再执行需要的工具。所有时间单位、参数和模型以工具返回为准；遇到失败先读取真实错误，不能假称完成。可用工具：{tools}。", executable.display(), server.token())
     }
 
     fn operation_feedback(&self, studio: &Studio) -> String {
@@ -1105,7 +1105,7 @@ impl SettingsPane {
                 )
                 .into()
             },
-            version: if crate::bbtv::enabled() { std::env::var("BBTV_EDITOR_VERSION").unwrap_or_else(|_| env!("CARGO_PKG_VERSION").into()).into() } else { env!("CARGO_PKG_VERSION").into() },
+            version: crate::bbtv::product_version().into(),
             update_status: self.update_status.as_str().into(),
             checking: self.checking,
             version_choice: self.version_choice as i32,

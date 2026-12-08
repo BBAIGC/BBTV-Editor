@@ -20,7 +20,7 @@ function createEditorUpdates({ directory, currentVersion, createUpdater, validat
     prompting = true;
     try {
       const state = updater.snapshot();
-      const result = await showDialog({ type: 'info', title: 'BBTV剪辑', message: `v${state.version} 已下载并校验`, detail: '关闭剪辑后安装更新。未保存的工程会先显示保存提示，取消关闭后可继续编辑。', buttons: ['关闭剪辑并安装', '稍后'], defaultId: 0, cancelId: 1, noLink: true });
+      const result = await showDialog({ type: 'info', title: 'BBTV剪辑台', message: `v${state.version} 已下载并校验`, detail: '关闭剪辑后安装更新。未保存的工程会先显示保存提示，取消关闭后可继续编辑。', buttons: ['关闭剪辑并安装', '稍后'], defaultId: 0, cancelId: 1, noLink: true });
       if (result.response === 0) { installRequested = true; await requestClose(); }
     } finally { prompting = false; }
   }
@@ -31,7 +31,7 @@ function createEditorUpdates({ directory, currentVersion, createUpdater, validat
       if (state.phase === 'downloading') return;
       clearInterval(watcher); watcher = undefined;
       if (state.phase === 'ready') void offerInstall().catch(() => {});
-      else if (state.phase === 'error') void showDialog({ type: 'error', title: 'BBTV剪辑', message: '更新下载失败', detail: state.message, buttons: ['知道了'] });
+      else if (state.phase === 'error') void showDialog({ type: 'error', title: 'BBTV剪辑台', message: '更新下载失败', detail: state.message, buttons: ['知道了'] });
     }, 400);
     watcher.unref?.();
   }
@@ -41,19 +41,19 @@ function createEditorUpdates({ directory, currentVersion, createUpdater, validat
     try {
       await loaded;
       const previous = updater.snapshot();
-      if (previous.phase === 'downloading') { if (manual) await showDialog({ type: 'info', title: 'BBTV剪辑', message: `正在下载更新 ${previous.progress}%`, buttons: ['知道了'] }); return; }
+      if (previous.phase === 'downloading') { if (manual) await showDialog({ type: 'info', title: 'BBTV剪辑台', message: `正在下载更新 ${previous.progress}%`, buttons: ['知道了'] }); return; }
       const state = previous.phase === 'ready' ? previous : await updater.check();
-      if (state.phase === 'error') { if (manual) await showDialog({ type: 'error', title: 'BBTV剪辑', message: '暂时无法检查更新', detail: state.message, buttons: ['知道了'] }); return; }
-      if (!newer(state.version, currentVersion)) { if (manual) await showDialog({ type: 'info', title: 'BBTV剪辑', message: `当前已是最新版本 v${currentVersion}`, buttons: ['知道了'] }); return; }
+      if (state.phase === 'error') { if (manual) await showDialog({ type: 'error', title: 'BBTV剪辑台', message: '暂时无法检查更新', detail: state.message, buttons: ['知道了'] }); return; }
+      if (!newer(state.version, currentVersion)) { if (manual) await showDialog({ type: 'info', title: 'BBTV剪辑台', message: `当前已是最新版本 v${currentVersion}`, buttons: ['知道了'] }); return; }
       if (!manual && lastNotice === state.version) return;
       await remember(state.version);
       if (state.phase === 'ready') { await offerInstall(); return; }
       prompting = true;
-      const choice = await showDialog({ type: 'info', title: 'BBTV剪辑', message: `发现新版本 v${state.version}`, detail: state.notes || `当前版本 v${currentVersion}`, buttons: ['下载更新', '稍后'], defaultId: 0, cancelId: 1, noLink: true });
+      const choice = await showDialog({ type: 'info', title: 'BBTV剪辑台', message: `发现新版本 v${state.version}`, detail: state.notes || `当前版本 v${currentVersion}`, buttons: ['下载更新', '稍后'], defaultId: 0, cancelId: 1, noLink: true });
       prompting = false;
       if (choice.response === 0) { await updater.download(); watchDownload(); }
     } catch (error) {
-      if (manual && !disposed) await showDialog({ type: 'error', title: 'BBTV剪辑', message: '更新操作失败', detail: error.message, buttons: ['知道了'] });
+      if (manual && !disposed) await showDialog({ type: 'error', title: 'BBTV剪辑台', message: '更新操作失败', detail: error.message, buttons: ['知道了'] });
     } finally { checking = false; prompting = false; }
   }
   return {

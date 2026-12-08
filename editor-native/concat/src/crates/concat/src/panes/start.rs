@@ -112,15 +112,12 @@ pub fn link(name: &str) -> Option<String> {
         "github" => REPOSITORY.to_owned(),
         // The gradient card: this version's "What's new" post on the
         // website's blog, the polished telling of its release notes.
-        "news" => format!(
-            "{SITE}/blog/whats-new-in-{}/",
-            env!("CARGO_PKG_VERSION").replace('.', "-")
-        ),
+        "news" => format!("https://github.com/BBAIGC/BBTV-AI-Canvas/releases/tag/editor-v{}", crate::bbtv::product_version()),
         // The invite the README carries.
         "discord" => "https://discord.gg/DVuPfpXfqP".to_owned(),
         // The notes for the release this build is, under the tag the
         // release workflow pushes.
-        "release-notes" => format!("{REPOSITORY}/releases/tag/v{}", env!("CARGO_PKG_VERSION")),
+        "release-notes" => format!("https://github.com/BBAIGC/BBTV-AI-Canvas/releases/tag/editor-v{}", crate::bbtv::product_version()),
         _ => return None,
     })
 }
@@ -722,7 +719,7 @@ mod tests {
         }
         assert_eq!(
             link("release-notes").unwrap(),
-            format!("{REPOSITORY}/releases/tag/v{}", env!("CARGO_PKG_VERSION"))
+            format!("https://github.com/BBAIGC/BBTV-AI-Canvas/releases/tag/editor-v{}", crate::bbtv::product_version())
         );
         assert_eq!(link("nowhere"), None);
     }

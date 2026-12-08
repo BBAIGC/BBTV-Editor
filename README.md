@@ -1,6 +1,6 @@
-# BBTV 剪辑 0.2.7
+# BBTV剪辑台 0.2.7
 
-这里保存 BBTV 剪辑 0.2.7 的 Concat 原生编辑器、Electron 桌面集成，以及剪辑工程与画布会话接口的发行版源码。可独立构建的程序是 Windows x64 原生编辑器。
+这里保存 BBTV剪辑台 0.2.7 的 Concat 原生编辑器、Electron 桌面集成，以及剪辑工程与画布会话接口的发行版源码。可独立构建的程序是 Windows x64 原生编辑器。
 
 原生编辑器基于 Concat 0.2.11，参考提交为 `6c9558aa2fd1d62ae75e891ef15817b5cd098aa7`。完整 Rust/Slint 源码、BBTV 的修改、Cargo 锁文件、界面与字体资源均在 `editor-native/concat/`。[Concat 上游](https://github.com/jub0t/Concat/tree/6c9558aa2fd1d62ae75e891ef15817b5cd098aa7)
 

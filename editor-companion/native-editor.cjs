@@ -64,7 +64,7 @@ function createMcpClient({ executable, env = process.env, spawnProcess = spawn, 
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n', error => { if (error) { clearTimeout(timer); requests.delete(id); reject(error); } });
   });
   return {
-    async initialize() { await request('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'BBTV剪辑', version: '1.0' } }); child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n'); },
+    async initialize() { await request('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'BBTV剪辑台', version: '1.0' } }); child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n'); },
     async tool(name, args) {
       const result = await request('tools/call', { name, arguments: args });
       if (result?.isError) throw Error((result.content || []).map(item => item.text || '').join('\n') || '剪辑工程操作失败。');
@@ -401,7 +401,7 @@ function createNativeEditorBridge({ executable, directory, fetcher = fetch, spaw
         else patchToolActivity(record, { status: 'editing', stage: '补帧完成', progress: null, lastOperation: 'interpolate' });
         notify(record, 'result', { media: outputs[0].media, operation: 'interpolate' }); return;
       }
-      if (!onProcess) { const error = Error('剪辑工具参数窗口不可用，请更新BBTV剪辑。'); error.retryable = false; throw error; }
+      if (!onProcess) { const error = Error('剪辑工具参数窗口不可用，请更新BBTV剪辑台。'); error.retryable = false; throw error; }
       const project = { version: 1, sourceVideo: media, document: { clips: [{ id: 'native-composite', start: 0, end: media.durationSec, speed: 1, volume: 1, muted: false }], audio: { url: '', offset: 0, volume: 1, muted: false } }, subtitleTimebase: 'timeline', nativeProjectDirectory: record.projectDirectory };
       const linked = record.identity && serviceOrigin === record.identity.origin;
       const endpoint = linked ? `/api/editor-sessions/${record.identity.sessionId}/process` : '/api/editor-sessions/standalone';

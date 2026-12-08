@@ -7,7 +7,7 @@ const buildRoot = process.env.BBTV_EDITOR_BUILD_ROOT || path.join(project, 'outp
 const runtimeRoot = process.env.BBTV_EDITOR_RUNTIME_RESOURCES;
 const nativeRoot = process.env.BBTV_EDITOR_NATIVE_RESOURCES || path.join(project, 'output/builds', require('../package.json').version, 'editor-native/package');
 module.exports = {
-  appId: 'cn.ainivox.bbtv-editor', productName: 'BBTV剪辑', electronVersion: '41.0.2',
+  appId: 'cn.ainivox.bbtv-editor', productName: 'BBTV剪辑台', electronVersion: '41.0.2',
   directories: { app: __dirname, output: path.join(buildRoot, 'package') },
   files: [{ from: __dirname, to: '.', filter: ['**/*','!electron-builder.config.cjs','!installer.nsh','!installer-processes.ps1','!**/*.map','!**/*.pdb','!node_modules{,/**/*}'] }],
   extraResources: [
@@ -33,5 +33,5 @@ module.exports = {
     if (!require('node:fs').existsSync(path.join(context.appOutDir, 'resources/source/BBTV-Editor-source.zip'))) throw new Error('Complete editor source archive is missing.');
   },
   win: { target: [{ target: 'nsis', arch: ['x64'] }], executableName: 'BBTV-Editor', icon: path.join(__dirname,'assets/icon.ico'), artifactName: 'BBTV-Editor-Setup-${version}.${ext}', signAndEditExecutable: true },
-  nsis: { include: path.join(__dirname,'installer.nsh'), oneClick: false, perMachine: false, allowElevation: false, allowToChangeInstallationDirectory: true, createDesktopShortcut: true, createStartMenuShortcut: true, shortcutName: 'BBTV剪辑', uninstallDisplayName: 'BBTV剪辑', installerIcon: path.join(__dirname,'assets/icon.ico'), uninstallerIcon: path.join(__dirname,'assets/icon.ico'), installerHeaderIcon: path.join(__dirname,'assets/icon.ico') },
+  nsis: { include: path.join(__dirname,'installer.nsh'), oneClick: false, perMachine: false, allowElevation: false, allowToChangeInstallationDirectory: true, createDesktopShortcut: true, createStartMenuShortcut: true, shortcutName: 'BBTV剪辑台', uninstallDisplayName: 'BBTV剪辑台', installerIcon: path.join(__dirname,'assets/icon.ico'), uninstallerIcon: path.join(__dirname,'assets/icon.ico'), installerHeaderIcon: path.join(__dirname,'assets/icon.ico') },
 };

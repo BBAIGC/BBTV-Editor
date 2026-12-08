@@ -61,7 +61,7 @@ async function main() {
     fs.copyFileSync(path.join(component, name), path.join(application, name));
   }
   const artifacts = await build({ projectDir: application, targets: Platform.WINDOWS.createTarget(['nsis'], Arch.x64), config: {
-    appId: 'cn.ainivox.bbtv-editor', productName: 'BBTV剪辑', electronVersion: '41.0.2',
+    appId: 'cn.ainivox.bbtv-editor', productName: 'BBTV剪辑台', electronVersion: '41.0.2',
     ...(process.env.BBTV_ELECTRON_DIST ? { electronDist: process.env.BBTV_ELECTRON_DIST } : {}),
     directories: { app: application, output: path.join(outDir, 'package') },
     files: applicationFiles,
@@ -80,7 +80,7 @@ async function main() {
       }
     },
     forceCodeSigning: mode === 'signed', win: { executableName: 'BBTV-Editor', icon, artifactName: 'BBTV-Editor-Setup-${version}.${ext}' },
-    nsis: { include: path.join(component, 'installer.nsh'), oneClick: false, perMachine: false, allowElevation: false, allowToChangeInstallationDirectory: true, createDesktopShortcut: true, createStartMenuShortcut: true, shortcutName: 'BBTV剪辑', uninstallDisplayName: 'BBTV剪辑', installerIcon: icon, uninstallerIcon: icon, installerHeaderIcon: icon },
+    nsis: { include: path.join(component, 'installer.nsh'), oneClick: false, perMachine: false, allowElevation: false, allowToChangeInstallationDirectory: true, createDesktopShortcut: true, createStartMenuShortcut: true, shortcutName: 'BBTV剪辑台', uninstallDisplayName: 'BBTV剪辑台', installerIcon: icon, uninstallerIcon: icon, installerHeaderIcon: icon },
   } });
   const installer = artifacts.find(file => file.endsWith('.exe'));
   assert.ok(installer);

@@ -980,7 +980,7 @@ export component SettingsDialog inherits Sheet {
                     hint: I18n.t("settings.modelsFetchedFirstTime");
                     choices: [
                         I18n.t("settings.automatic"),
-                        I18n.t("settings.concatsMirror"),
+                        I18n.t("settings.upstreamMirror"),
                         "hf-mirror.com",
                         I18n.t("settings.originalSource"),
                         I18n.t("settings.customUrl"),
@@ -1741,6 +1741,12 @@ export component SettingsDialog inherits Sheet {
                         color: Theme.fg;
                         font-size: Theme.fs-lg;
                         font-weight: Theme.weight-title;
+                    }
+                    Text {
+                        text: "基于 Concat · Jareer Abdullah 与 Concat 贡献者 · AGPL-3.0-or-later";
+                        color: Theme.fg-muted;
+                        font-size: Theme.fs-sm;
+                        wrap: word-wrap;
                     }
                 }
 

@@ -1676,7 +1676,7 @@ component WideHome inherits Rectangle {
                     Text {
                         text: root.recents-total == 0
                             ? I18n.t("start.welcome")
-                            : I18n.t("start.welcomeBack");
+                            : I18n.t("start.welcomeBack") + " · BBTV剪辑台";
                         // The one display-sized line in the app, set the
                         // way the website sets its headline: medium weight,
                         // tight tracking, the ink running into the accent.
@@ -1796,7 +1796,7 @@ component WideHome inherits Rectangle {
                         height: 176px;
                         compact: true;
                         title: I18n.t1("start.whatsNew", root.version);
-                        note: I18n.t("start.newsNote");
+                        note: I18n.t("start.bbtvNewsNote");
                         clicked => { root.link("news"); }
                     }
 
@@ -1824,7 +1824,7 @@ component WideHome inherits Rectangle {
                 visible: root.aside;
                 enabled: root.aside;
                 title: I18n.t1("start.whatsNew", root.version);
-                note: I18n.t("start.newsNote");
+                note: I18n.t("start.bbtvNewsNote");
                 clicked => { root.link("news"); }
             }
 
@@ -2073,7 +2073,7 @@ component NarrowHome inherits Rectangle {
                 height: 150px;
                 compact: true;
                 title: I18n.t1("start.whatsNew", root.version);
-                note: I18n.t("start.newsNote");
+                note: I18n.t("start.bbtvNewsNote");
                 clicked => { root.link("news"); }
             }
         }

@@ -266,7 +266,7 @@ export component TitleBar inherits Rectangle {
             clip: true;
             Text {
                 visible: !root.minimal;
-                text: root.project-name + (root.status == "" ? "" : " · " + root.status);
+                text: root.project-name + " · BBTV剪辑台" + (root.status == "" ? "" : " · " + root.status);
                 color: Theme.fg-muted;
                 font-size: Theme.fs;
                 horizontal-alignment: center;

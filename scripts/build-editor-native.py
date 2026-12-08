@@ -94,6 +94,7 @@ def main() -> None:
     ort = deps / "onnxruntime-win-x64-1.28.0"
     environment.update({
         "CARGO_HOME": short_path(output / "cargo-home"),
+        "BBTV_EDITOR_VERSION": json.loads((ROOT / "editor-companion/package.json").read_text(encoding="utf-8"))["version"],
         "CARGO_TARGET_DIR": short_path(output / "target"),
         "FFMPEG_DIR": short_path(ffmpeg),
         "ORT_DIR": short_path(ort),

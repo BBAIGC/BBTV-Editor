@@ -23,10 +23,10 @@ Function ${BBTV_EDITOR_FUNCTION_PREFIX}BBTVCheckEditorRunning
     ${If} $BBTVEditorProcessStatus == 0
       Return
     ${ElseIf} $BBTVEditorProcessStatus == 10
-      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "请先保存并关闭 BBTV剪辑，再单击重试。" /SD IDCANCEL IDRETRY bbtv_check_editor
+      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "请先保存并关闭 BBTV剪辑台，再单击重试。" /SD IDCANCEL IDRETRY bbtv_check_editor
     ${Else}
       DetailPrint "$BBTVEditorProcessOutput"
-      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "暂时无法检查 BBTV剪辑是否已关闭。请单击重试。" /SD IDCANCEL IDRETRY bbtv_check_editor
+      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "暂时无法检查 BBTV剪辑台是否已关闭。请单击重试。" /SD IDCANCEL IDRETRY bbtv_check_editor
     ${EndIf}
     Quit
 FunctionEnd

@@ -96,6 +96,11 @@ pub fn after_change() {
 pub fn saved_result() { CAN_OVERWRITE.store(true, std::sync::atomic::Ordering::Relaxed); }
 
 pub fn enabled() -> bool { SESSION.is_some() }
+pub fn product_version() -> String {
+    std::env::var("BBTV_EDITOR_VERSION").unwrap_or_else(|_| {
+        option_env!("BBTV_EDITOR_VERSION").unwrap_or(env!("CARGO_PKG_VERSION")).to_owned()
+    })
+}
 pub fn requires_canvas_sync() -> bool { SESSION.as_ref().is_some_and(|session| session.canvas_task) }
 
 pub fn emit(kind: &str, body: Value) {
