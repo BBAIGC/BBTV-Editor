@@ -1,6 +1,7 @@
 {
   "name": "bbtv-editor",
-  "version": "0.2.7",
+  "version": "0.2.8",
+  "productId": "cn.ainivox.bbtv-editor",
   "productName": "BBTV剪辑台",
   "description": "BBTV剪辑台 · 完整多轨剪辑与画布协作客户端",
   "author": "BBTV",

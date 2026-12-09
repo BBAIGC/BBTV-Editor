@@ -35,11 +35,23 @@ FunctionEnd
   Call ${BBTV_EDITOR_FUNCTION_PREFIX}BBTVCheckEditorRunning
 !macroend
 
+!ifdef BUILD_UNINSTALLER
+  !macro customUnInstall
+    Push $0
+    ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\App Paths\BBTV-Editor.exe" ""
+    ${If} $0 == "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+      DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\App Paths\BBTV-Editor.exe"
+    ${EndIf}
+    Pop $0
+  !macroend
+!endif
+
 !ifndef BUILD_UNINSTALLER
   !macro customHeader
     ShowInstDetails show
   !macroend
   !macro customInstall
+    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\App Paths\BBTV-Editor.exe" "" "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
     Push $0
     FileOpen $0 "$INSTDIR\bbtv-install-source.ini" w
     FileWriteUTF16LE /BOM $0 "[Installation]$\r$\nVersion=${VERSION}$\r$\nInstallerPath=$EXEPATH$\r$\n"

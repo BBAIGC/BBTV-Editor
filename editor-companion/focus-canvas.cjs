@@ -40,7 +40,7 @@ async function installedCanvas(filename) {
 
 async function registryCandidates(env, executeProcess) {
   if (process.platform !== 'win32') return [];
-  const script = "$ErrorActionPreference='Stop';[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);$paths=@();$keys=@('HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*');foreach($item in (Get-ItemProperty -Path $keys -ErrorAction SilentlyContinue|Where-Object{$_.DisplayName -eq 'BBTV'})){if($item.InstallLocation){$paths+=Join-Path $item.InstallLocation 'BBTV.exe'};if($item.DisplayIcon -match '^\"?(.+?BBTV\.exe)\"?(?:,-?\\d+)?$'){$paths+=$matches[1]}};foreach($base in @('HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\App Paths','HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\App Paths')){$item=Get-Item -LiteralPath ($base+'\\BBTV.exe') -ErrorAction SilentlyContinue;if($item){$paths+=$item.GetValue('')}};ConvertTo-Json -InputObject @($paths) -Compress";
+  const script = "$ErrorActionPreference='Stop';[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);$paths=@();$keys=@('HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKCU:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*');foreach($item in (Get-ItemProperty -Path $keys -ErrorAction SilentlyContinue|Where-Object{$_.DisplayName -in @('BBTV','BBTV无限画布','BBTV 无限画布','BBTV画布')})){if($item.InstallLocation){$paths+=Join-Path $item.InstallLocation 'BBTV.exe'};if($item.DisplayIcon -match '^\"?(.+?BBTV\.exe)\"?(?:,-?\\d+)?$'){$paths+=$matches[1]}};foreach($base in @('HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\App Paths','HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\App Paths')){$item=Get-Item -LiteralPath ($base+'\\BBTV.exe') -ErrorAction SilentlyContinue;if($item){$paths+=$item.GetValue('')}};ConvertTo-Json -InputObject @($paths) -Compress";
   const response = await executeProcess(path.join(env.SystemRoot || 'C:/Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, encoding: 'utf8', timeout: 10000, maxBuffer: 65536, env });
   const values = JSON.parse(response.stdout || '[]');
   return Array.isArray(values) ? values.filter(value => typeof value === 'string') : [];
@@ -59,8 +59,8 @@ async function launchCanvas(executable, env, spawnProcess) {
 
 async function focusCanvas({ env = process.env, executeProcess = execute, spawnProcess = spawn, discover = registryCandidates, validateExecutable = installedCanvas } = {}) {
   const filename = env.BBTV_EDITOR_CANVAS_DISCOVERY || path.join(env.USERPROFILE || os.homedir(), '.bbtv/runtime/editor-host.json');
-  const live = validateLiveRegistration(await readRegistration(filename));
-  const installation = await readRegistration(path.join(path.dirname(filename), 'canvas-installation.json'));
+  const live = await readRegistration(filename).then(validateLiveRegistration).catch(() => null);
+  const installation = await readRegistration(path.join(path.dirname(filename), 'canvas-installation.json')).catch(() => null);
   const candidates = [live?.executable, installation?.product === HOST_ID && installation.executable,
     ...[env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'Programs'), env.ProgramFiles, env['ProgramFiles(x86)']].filter(Boolean).map(base => path.join(base, 'BBTV', 'BBTV.exe'))];
   for (const candidate of candidates) {

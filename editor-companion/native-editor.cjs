@@ -411,8 +411,26 @@ function createNativeEditorBridge({ executable, directory, fetcher = fetch, spaw
     }
     else if (event.type === 'focus-canvas') {
       if (['matting', 'describe'].includes(body.operation)) await patch(record, { canvasToolRequest: { operation: body.operation, sequence: Date.now() } });
-      try { await onFocusCanvas?.({ url: record.identity?.url, sessionId: record.identity?.sessionId }); }
-      catch (error) { log?.('focus-canvas', error.message); await onNotice?.(error.message || '无法打开 BBTV画布。'); }
+      if (!record.focusTask) {
+        record.focusTask = (async () => {
+          await onFocusCanvas?.({ url: record.identity?.url, sessionId: record.identity?.sessionId });
+          const until = Date.now() + 60000;
+          while (!record.finished && !record.lifetime.signal.aborted) {
+            const ready = record.identity ? await readSession(record.identity, record.lifetime.signal).then(() => true, () => false) : await canvasConnected(record);
+            if (ready) {
+              record.connected = true;
+              await command(record, 'status');
+              return;
+            }
+            if (Date.now() >= until) throw Error('画布正在启动，尚未连接。请等待画布打开后重试。');
+            await new Promise(resolve => setTimeout(resolve, 650));
+          }
+        })().catch(async error => {
+          if (record.finished || record.lifetime.signal.aborted) return;
+          log?.('focus-canvas', error.message);
+          await onNotice?.(error.message || '无法打开 BBTV画布。');
+        }).finally(() => { record.focusTask = null; });
+      }
     }
     else if (event.type === 'error') { await patch(record, { status: 'error', stage: '剪辑处理失败', progress: null, error: body.message || body.error || '剪辑处理失败' }); notify(record, 'error', { message: body.message || body.error }); }
     else if (event.type === 'closed') record.nativeClosed = true;
